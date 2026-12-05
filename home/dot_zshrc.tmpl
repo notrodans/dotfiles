@@ -141,3 +141,9 @@ export PATH="$BUN_INSTALL/bin:$PATH"
 if [[ -s "$BUN_INSTALL/_bun" ]]; then
   source "$BUN_INSTALL/_bun"
 fi
+
+# go
+if command -v go >/dev/null 2>&1 && go_bin=$(go env GOBIN 2>/dev/null) && [[ -n "$go_bin" ]]; then
+  export PATH="$PATH:$go_bin"
+fi
+unset go_bin
