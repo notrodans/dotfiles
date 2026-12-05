@@ -97,7 +97,7 @@ All sensitive data (tokens, API keys) must be retrieved from **Bitwarden**.
 - `home/dot_config/opencode/skills/` - Skills; keep them reusable, focused, and documented in-file.
 
 Harness notes:
-- The active preset is `openai-lean`; configured alternatives are `openai` and `opencode-go`. Do not add cross-provider fallback behavior.
+- The active preset is `openai-lean`; the alternative is `opencode-go`. Do not add cross-provider fallback behavior.
 - Preserve tmux specialist-pane conventions when editing commands or skills.
 - Restart OpenCode after config, command, skill, or MCP changes.
 

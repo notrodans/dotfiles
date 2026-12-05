@@ -70,7 +70,7 @@ OpenCode is managed from chezmoi source files under `home/`:
 *   `home/dot_config/opencode/commands/` - Slash commands.
 *   `home/dot_config/opencode/skills/` - Agent skills.
 
-The active preset is `openai-lean`; configured alternatives are `openai` and `opencode-go`. There is no cross-provider fallback: if one provider is unavailable, switch presets explicitly instead of relying on another provider automatically.
+The active preset is `openai-lean`, which uses OpenCode's OpenAI model catalog. The alternative is `opencode-go`. Cross-provider fallback is disabled; switch presets explicitly if the active provider is unavailable.
 
 The harness includes tmux specialist panes for focused agent work and five slash commands: `/dotfiles-check`, `/repo-review`, `/research`, `/commit-plan`, and `/atomic-commit`. Commands stay small and deterministic; skills remain reusable and scoped.
 
