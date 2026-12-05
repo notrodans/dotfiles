@@ -134,3 +134,10 @@ export OPENCODE_ENABLE_EXA=1
 
 # opencode
 export PATH="$HOME/.opencode/bin:$PATH"
+
+# bun
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"
+if [[ -s "$BUN_INSTALL/_bun" ]]; then
+  source "$BUN_INSTALL/_bun"
+fi
