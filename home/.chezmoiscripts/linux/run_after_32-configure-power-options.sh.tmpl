@@ -1,0 +1,93 @@
+{{ if eq .chezmoi.os "linux" -}}
+#!/usr/bin/env bash
+set -euo pipefail
+
+info() { echo -e "\033[34m[INFO]\033[0m $*"; }
+warn() { echo -e "\033[33m[WARN]\033[0m $*"; }
+
+# These limits are specific to the Intel ThinkPad T14s Gen 3.
+if [[ ! -f /etc/arch-release ]] ||
+   [[ $(cat /sys/class/dmi/id/sys_vendor 2>/dev/null) != LENOVO ||
+      $(cat /sys/class/dmi/id/product_version 2>/dev/null) != "ThinkPad T14s Gen 3" ]] ||
+   ! grep -Eq '^model name[[:blank:]]*:.*[[:blank:]]i7-1280P([[:blank:]]|$)' /proc/cpuinfo 2>/dev/null; then
+    exit 0
+fi
+
+if ! command -v systemctl >/dev/null 2>&1 || ! systemctl is-active --quiet power-options.service; then
+    info "Power Options is not active. Skipping power profile configuration."
+    exit 0
+fi
+
+if ! command -v busctl >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+    warn "busctl or jq is unavailable. Skipping power profile configuration."
+    exit 0
+fi
+
+bus_name=io.github.thealexdev23.power_daemon
+dbus=(busctl --system --timeout=45s --json=short --auto-start=no call "$bus_name"
+    /io/github/thealexdev23/power_daemon/control "${bus_name}.control")
+
+get_json() {
+    "${dbus[@]}" "$1" | jq -ceS '.data[0] | fromjson | objects'
+}
+
+get_profile() {
+    jq -ceS --argjson index "$index" '.profiles[$index] | objects'
+}
+
+if ! profiles=$(get_json GetProfilesInfo) || ! config=$(get_json GetConfig); then
+    warn "Could not read Power Options state. Skipping power profile configuration."
+    exit 0
+fi
+
+index=$(jq -r '.profiles | map(.profile_name) | index("Balanced")' <<< "$profiles")
+if [[ $index == null ]] || ! jq -e --argjson index "$index" '.profiles[$index] == "Balanced"' <<< "$config" >/dev/null; then
+    warn "Could not locate the existing Balanced profile in Power Options. Skipping power profile configuration."
+    exit 0
+fi
+
+profile=$(get_profile <<< "$profiles")
+desired_profile=$(jq -cS '
+    .cpu_settings += {
+        mode: "active",
+        governor: "powersave",
+        energy_perf_ratio: "balance_power",
+        min_freq: 400,
+        max_freq: 4800,
+        min_perf_pct: 0,
+        max_perf_pct: 100,
+        boost: true,
+        hwp_dyn_boost: false
+    }
+    | .cpu_core_settings.cores = null
+    | .firmware_settings.platform_profile = "balanced"
+' <<< "$profile")
+desired_config=$(jq -cS '.ac_profile = "Balanced" | .bat_profile = "Balanced"' <<< "$config")
+
+if [[ $profile == "$desired_profile" && $config == "$desired_config" ]]; then
+    info "Power Options is already configured."
+    exit 0
+fi
+
+# The daemon can reject an update without returning a D-Bus error.
+if [[ $profile != "$desired_profile" ]]; then
+    if ! "${dbus[@]}" UpdateProfileFull us "$index" "$desired_profile" >/dev/null ||
+       ! applied_profile=$(get_json GetProfilesInfo | get_profile) ||
+       [[ $applied_profile != "$desired_profile" ]]; then
+        warn "Could not verify the Balanced profile update in Power Options."
+        exit 1
+    fi
+    info "Updated the Balanced profile in Power Options."
+fi
+
+if [[ $config != "$desired_config" ]]; then
+    if ! "${dbus[@]}" UpdateConfig s "$desired_config" >/dev/null ||
+       ! applied_config=$(get_json GetConfig) ||
+       [[ $applied_config != "$desired_config" ]]; then
+        warn "Could not verify the AC and battery profile update in Power Options."
+        exit 1
+    fi
+    info "Set Balanced as the Power Options profile for AC and battery."
+fi
+
+{{ end -}}
